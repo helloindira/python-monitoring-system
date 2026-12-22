@@ -1,0 +1,48 @@
+services:
+
+  mongo-primary:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--port", "27017", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - primary_data:/data/db
+
+  mongo-secondary:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--port", "27018", "--bind_ip_all"]
+    ports:
+      - "27018:27018"
+    volumes:
+      - secondary_data:/data/db
+
+  mongo-arbiter:
+    image: mongo:7
+    command: ["mongod", "--replSet", "rs0", "--port", "27019", "--bind_ip_all"]
+    ports:
+      - "27019:27019"
+    volumes:
+      - arbiter_data:/data/db
+
+  api:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mongo-primary
+      - mongo-secondary
+
+  sync-worker:
+    build: .
+    command: ["python", "-m", "app.workers.sync_worker"]
+    env_file:
+      - .env
+    depends_on:
+      - mongo-primary
+
+volumes:
+  primary_data:
+  secondary_data:
+  arbiter_data:
